@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------
+ * Design tokens: SKYA ALTURA "Homepage V3 / Desktop 1440" (Figma)
+ * ------------------------------------------------------------- */
+@theme {
+  /* Brand colours */
+  --color-navy: #0e1726;
+  --color-ink: #0a111c;
+  --color-midnight: #16233a;
+  --color-cream: #f8f5f0;
+  --color-sand: #efe9e1;
+  --color-linen: #f3efe8;
+  --color-gold: #c6a46a;
+  --color-bronze: #8a6a35;
+  --color-champagne: #e3cfa6;
+  --color-heading: #141b26;
+  --color-body: #4b5260;
+  --color-muted: #5b6270;
+  --color-line: #ddd5c8;
+  --color-pebble: #b9ae98;
+  --color-clay: #ddd3c3;
+
+  /* Fluid display sizes: exact Figma value at 1440px, scaled down below it */
+  --text-hero: clamp(3.25rem, 10.4167vw, 9.375rem); /* 150 */
+  --text-h93: clamp(3.5rem, 6.4583vw, 5.8125rem); /* 93 */
+  --text-h76: clamp(2.75rem, 5.2778vw, 4.75rem); /* 76 */
+  --text-h72: clamp(2.5rem, 5vw, 4.5rem); /* 72 */
+  --text-h68: clamp(2.5rem, 4.7222vw, 4.25rem); /* 68 */
+  --text-h65: clamp(2.4rem, 4.5139vw, 4.0625rem); /* 65 */
+  --text-h60: clamp(2.375rem, 4.1667vw, 3.75rem); /* 60 */
+  --text-h50: clamp(2.25rem, 3.4722vw, 3.125rem); /* 50 */
+  --text-giant: clamp(4.5rem, 20.2778vw, 18.25rem); /* 292 */
+
+  /* Animations */
+  --animate-fade-in: fade-in 0.5s ease both;
+  --animate-scroll-cue: scroll-cue 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  --animate-ping-slow: ping-slow 2.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  --animate-hotspot: hotspot 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes scroll-cue {
+    0% {
+      transform: translateX(-100%);
+    }
+    55%,
+    100% {
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes ping-slow {
+    0% {
+      transform: scale(1);
+      opacity: 0.8;
+    }
+    80%,
+    100% {
+      transform: scale(1.7);
+      opacity: 0;
+    }
+  }
+
+  @keyframes hotspot {
+    0% {
+      box-shadow: 0 0 0 0 rgba(199, 163, 107, 0.6);
+    }
+    70%,
+    100% {
+      box-shadow: 0 0 0 18px rgba(199, 163, 107, 0);
+    }
+  }
+}
+
+/* Fonts are injected by next/font in the root layout */
+@theme inline {
+  --font-serif: var(--font-cormorant), "Times New Roman", serif;
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    /* No visible scrollbar: Lenis drives scrolling */
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+  }
+
+  body {
+    @apply bg-cream font-sans text-heading antialiased;
+  }
+
+  ::selection {
+    @apply bg-gold text-navy;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+/* ---------------------------------------------------------------
+ * Lenis smooth scrolling (recommended base styles)
+ * ------------------------------------------------------------- */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+
+.lenis [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+/* Hide the scrollbar on horizontal strips (chapters, tabs) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * Hero entrance: when scripts run (and motion is welcome) the hero parts stay hidden
+ * until GSAP takes them over, so nothing flashes before the intro. If the script
+ * never arrives, the fail-safe shows them after 3s.
+ */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-hero-intro] {
+    visibility: hidden;
+    animation: hero-failsafe 0s linear 3s forwards;
+  }
+}
+
+@keyframes hero-failsafe {
+  to {
+    visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hotspot,
+  .animate-ping-slow,
+  .before\:animate-ping-slow::before,
+  .animate-scroll-cue {
+    animation: none;
+  }
+}

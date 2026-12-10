@@ -1,0 +1,12 @@
+export { AboutSection } from "./components/AboutSection";
+export { AmenitiesSection } from "./components/AmenitiesSection";
+export { DayAtAlturaSection } from "./components/DayAtAlturaSection";
+export { DesignDetailSection } from "./components/DesignDetailSection";
+export { EnquireSection } from "./components/EnquireSection";
+export { FaqSection } from "./components/FaqSection";
+export { FilmSection } from "./components/FilmSection";
+export { HeroSection } from "./components/HeroSection";
+export { LocationSection } from "./components/LocationSection";
+export { MarqueeBand } from "./components/MarqueeBand";
+export { ResidencesSection } from "./components/ResidencesSection";
+export { ThoughtSection } from "./components/ThoughtSection";

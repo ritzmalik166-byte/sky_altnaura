@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------
+ * Design tokens (taken from the SKYA ALTURA Figma home page)
+ * ------------------------------------------------------------- */
+@theme {
+  /* Brand colours */
+  --color-navy: #0e1726;
+  --color-ink: #0a111c;
+  --color-midnight: #16233a;
+  --color-cream: #f8f5f0;
+  --color-sand: #efe9e1;
+  --color-linen: #f3efe8;
+  --color-stone: #e1d9ce;
+  --color-gold: #c6a46a;
+  --color-bronze: #8b6b38;
+  --color-champagne: #e5d0a6;
+  --color-heading: #121a28;
+  --color-body: #4a505c;
+  --color-mist: #c5c8ce;
+  --color-slate: #8e939b;
+  --color-road: #2b3d63;
+
+  /* Animations */
+  --animate-marquee: marquee 40s linear infinite;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+/* Fonts are injected by next/font in the root layout */
+@theme inline {
+  --font-serif: var(--font-cormorant), "Times New Roman", serif;
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-cream font-sans text-heading antialiased;
+  }
+
+  ::selection {
+    @apply bg-gold text-navy;
+  }
+}
+
+/* ---------------------------------------------------------------
+ * Lenis smooth scrolling (recommended base styles)
+ * ------------------------------------------------------------- */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+
+.lenis [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Previous home page build, kept for reference only.
+    "backup/**",
   ]),
 ]);
 
