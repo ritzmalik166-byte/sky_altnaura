@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { type MotionValue, motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import Image from "next/image";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Container } from "@/components/ui/Container";
@@ -16,10 +16,16 @@ import { DESIGN_THINKING } from "../data/home-content";
  * `ring` is how far the loupe artwork (with its baked-in gold ring) bleeds past the circle.
  */
 const DESKTOP_POSITIONS = [
-  { loupe: "lg:top-[3.472%]", text: "lg:top-[7.361%]", ring: "-inset-[1.67%]" },
-  { loupe: "lg:top-[37.5%]", text: "lg:top-[38.958%]", ring: "-inset-[0.56%]" },
-  { loupe: "lg:top-[71.528%]", text: "lg:top-[72.986%]", ring: "-inset-[0.56%]" },
+  { loupe: "lg:top-[3.472%]", text: "lg:top-[7.361%]", ring: "-inset-[1.67%]", trim: "circle(48.3%)", anchorY: 115 },
+  { loupe: "lg:top-[37.5%]", text: "lg:top-[38.958%]", ring: "-inset-[0.56%]", trim: "circle(49.4%)", anchorY: 360 },
+  { loupe: "lg:top-[71.528%]", text: "lg:top-[72.986%]", ring: "-inset-[0.56%]", trim: "circle(49.4%)", anchorY: 605 },
 ];
+
+/** Leader-line geometry on the 1280 x 720 layout: photo frame size and the loupes' left edge. */
+const FRAME = { width: 700, height: 720 };
+const LOUPE_EDGE_X = 775;
+/** Gap left round the number marker so the line meets its edge, not its centre. */
+const MARKER_GAP = 22;
 
 /** How far the photo magnifies when a loupe is hovered. */
 const ZOOM = 2.3;
@@ -28,7 +34,11 @@ const CENTRING = 0.55;
 /** Pointer movement inside a loupe pans the zoom by up to ± this many % of the photo. */
 const PAN = 7;
 
-const SPRING = { stiffness: 70, damping: 18, mass: 0.9 };
+/** Soft, overshoot-free glide for the zoom and pan. */
+const SPRING = { stiffness: 42, damping: 19, mass: 1.1 };
+/** Moving from one detail to another, the lens eases back to this zoom mid-way, then settles in. */
+const TRAVEL_ZOOM = 1.55;
+const TRAVEL_MS = 420;
 
 /** Share of the pinned scroll that shows the full photo before detail 01 activates. */
 const LEAD_IN = 0.16;
@@ -69,7 +79,12 @@ export function DesignDetailSection() {
   const counterScale = useTransform(scale, (s) => 1 / s);
 
   // Glide to whichever detail is active (scroll-driven or manual), or back out to the full photo.
+  // Going detail -> detail, the lens first eases back a little so the move reads as one
+  // smooth camera travel rather than a whip-pan across a magnified photo.
+  const previousActive = useRef<number | null>(null);
   useEffect(() => {
+    const from = previousActive.current;
+    previousActive.current = active;
     if (active === null) {
       zoomTarget.set(1);
       focusX.set(50);
@@ -79,7 +94,13 @@ export function DesignDetailSection() {
     const { hotspot } = details[active];
     focusX.set(hotspot.x);
     focusY.set(hotspot.y);
-    zoomTarget.set(ZOOM);
+    if (from === null || from === active) {
+      zoomTarget.set(ZOOM);
+      return;
+    }
+    zoomTarget.set(TRAVEL_ZOOM);
+    const timer = window.setTimeout(() => zoomTarget.set(ZOOM), TRAVEL_MS);
+    return () => window.clearTimeout(timer);
   }, [active, details, focusX, focusY, zoomTarget]);
 
   // Scroll-driven steps.
@@ -223,24 +244,33 @@ export function DesignDetailSection() {
               <ImageTag className="absolute top-5 left-5">Conceptual</ImageTag>
             </div>
 
-            {/* Dashed leader lines from each hotspot to its loupe (desktop only); step aside while zoomed */}
+            {/*
+              Leader lines (desktop): each runs from a number marker on the photo to its
+              loupe, and follows the marker live as the photo zooms and pans. While a
+              detail is active only its line shows (solid gold); lines whose marker
+              leaves the frame fade out.
+            */}
             <div
               aria-hidden
               data-anim="wipe"
               data-duration="2"
               data-delay="0.6"
-              className={cn(
-                "pointer-events-none absolute inset-0 hidden transition-opacity duration-500 lg:block",
-                active === null ? "opacity-100" : "opacity-0",
-              )}
+              className="pointer-events-none absolute inset-0 z-20 hidden lg:block"
             >
-              <Image
-                src="/images/home/icons/detail-leader-lines.svg"
-                alt=""
-                width={1280}
-                height={720}
-                className="size-full"
-              />
+              <svg viewBox="0 0 1280 720" preserveAspectRatio="none" className="size-full overflow-visible">
+                {details.map((detail, index) => (
+                  <LeaderLine
+                    key={detail.number}
+                    hotspot={detail.hotspot}
+                    anchorY={DESKTOP_POSITIONS[index].anchorY}
+                    x={x}
+                    y={y}
+                    scale={scale}
+                    shift={shift}
+                    state={active === null ? "idle" : active === index ? "active" : "hidden"}
+                  />
+                ))}
+              </svg>
             </div>
 
             {/* Loupes + captions */}
@@ -269,12 +299,46 @@ export function DesignDetailSection() {
                       data-anim="iris"
                       data-delay={0.25 + index * 0.18}
                       className={cn(
-                        "relative aspect-square w-28 shrink-0 cursor-zoom-in rounded-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold sm:w-36 lg:absolute lg:left-[60.547%] lg:w-[14.0625%]",
+                        "relative aspect-square w-28 shrink-0 cursor-zoom-in rounded-full transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold sm:w-36 lg:absolute lg:left-[60.547%] lg:w-[14.0625%]",
                         isActive && "scale-[1.06]",
                         position.loupe,
                       )}
                     >
-                      <span className={cn("absolute block", position.ring)}>
+                      {/* Active ring: a gold border is drawn round the loupe, like the first one's */}
+                      {/* Resting ring: the same thin gold line on every loupe */}
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 z-10 rounded-full border border-gold/55"
+                      />
+                      <svg
+                        aria-hidden
+                        viewBox="0 0 100 100"
+                        className="pointer-events-none absolute inset-0 z-10 size-full -rotate-90 overflow-visible"
+                      >
+                        <motion.circle
+                          cx={50}
+                          cy={50}
+                          r={50}
+                          fill="none"
+                          stroke="#C6A46A"
+                          strokeWidth={3}
+                          vectorEffect="non-scaling-stroke"
+                          initial={false}
+                          animate={isActive ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+                          transition={{
+                            pathLength: { duration: 1.1, ease: [0.65, 0, 0.35, 1] },
+                            opacity: { duration: isActive ? 0.2 : 0.6 },
+                          }}
+                        />
+                      </svg>
+                      <motion.span
+                        aria-hidden
+                        initial={false}
+                        animate={isActive ? { scale: 1, opacity: 1 } : { scale: 0.88, opacity: 0 }}
+                        transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+                        className="pointer-events-none absolute -inset-[11%] rounded-full border border-gold/30"
+                      />
+                      <span className={cn("absolute block", position.ring)} style={{ clipPath: position.trim }}>
                         <Image
                           src={detail.loupe}
                           alt={detail.loupeAlt}
@@ -287,7 +351,7 @@ export function DesignDetailSection() {
 
                     <div
                       className={cn(
-                        "flex flex-col items-start gap-2.5 transition-opacity duration-500 lg:absolute lg:left-[76.953%] lg:w-[25.781%]",
+                        "flex flex-col items-start gap-2.5 transition-opacity duration-700 ease-out lg:absolute lg:left-[76.953%] lg:w-[25.781%]",
                         active !== null && !isActive && "opacity-45",
                         position.text,
                       )}
@@ -323,5 +387,85 @@ export function DesignDetailSection() {
         </div>
       </Container>
     </section>
+  );
+}
+
+type Shift = (point: number, scale: number) => number;
+
+/** One leader line, recomputed every frame from the zoom springs. */
+function LeaderLine({
+  hotspot,
+  anchorY,
+  x,
+  y,
+  scale,
+  shift,
+  state,
+}: {
+  hotspot: { x: number; y: number };
+  anchorY: number;
+  x: MotionValue<number>;
+  y: MotionValue<number>;
+  scale: MotionValue<number>;
+  shift: Shift;
+  state: "idle" | "active" | "hidden";
+}) {
+  // Where the marker sits on the layout right now: scaled about the frame centre, then shifted.
+  const markerX = useTransform(() => {
+    const s = scale.get();
+    const w = FRAME.width;
+    return w / 2 + ((hotspot.x / 100) * w - w / 2) * s + (shift(x.get(), s) / 100) * w;
+  });
+  const markerY = useTransform(() => {
+    const s = scale.get();
+    const h = FRAME.height;
+    return h / 2 + ((hotspot.y / 100) * h - h / 2) * s + (shift(y.get(), s) / 100) * h;
+  });
+  // Start at the marker's edge, on the way to the loupe.
+  const startX = useTransform(() => {
+    const dx = LOUPE_EDGE_X - markerX.get();
+    const dy = anchorY - markerY.get();
+    return markerX.get() + (dx / Math.hypot(dx, dy)) * MARKER_GAP;
+  });
+  const startY = useTransform(() => {
+    const dx = LOUPE_EDGE_X - markerX.get();
+    const dy = anchorY - markerY.get();
+    return markerY.get() + (dy / Math.hypot(dx, dy)) * MARKER_GAP;
+  });
+  // Fade out when the marker is outside the photo frame.
+  const inFrame = useTransform(() => {
+    const mx = markerX.get();
+    const my = markerY.get();
+    const edge = Math.min(mx, FRAME.width - mx, my, FRAME.height - my);
+    return Math.max(0, Math.min(1, edge / 30));
+  });
+
+  return (
+    <motion.g animate={{ opacity: state === "hidden" ? 0 : 1 }} transition={{ duration: 0.5 }}>
+      <motion.g style={{ opacity: inFrame }}>
+        <motion.line
+          x1={startX}
+          y1={startY}
+          x2={LOUPE_EDGE_X}
+          y2={anchorY}
+          stroke="#C6A46A"
+          vectorEffect="non-scaling-stroke"
+          animate={{
+            strokeWidth: state === "active" ? 1.4 : 1,
+            strokeOpacity: state === "active" ? 1 : 0.75,
+          }}
+          transition={{ duration: 0.6 }}
+          strokeDasharray={state === "active" ? "none" : "4 4"}
+        />
+        <motion.circle
+          cx={LOUPE_EDGE_X}
+          cy={anchorY}
+          r={3}
+          fill="#C6A46A"
+          animate={{ opacity: state === "active" ? 1 : 0 }}
+          transition={{ duration: 0.5 }}
+        />
+      </motion.g>
+    </motion.g>
   );
 }
