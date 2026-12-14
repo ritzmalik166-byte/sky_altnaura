@@ -165,12 +165,43 @@ export const AMENITIES = {
   label: "05 · Amenities",
   lead: "Grouped by how",
   accent: "your day uses them.",
+  /** `image` is the photo on the tablet / mobile card. Placeholder photos until each amenity has its own. */
   items: [
-    { number: "01", name: "[Verified amenity 1]", use: "[One line on how it is used]", moment: "Morning" },
-    { number: "02", name: "[Verified amenity 2]", use: "[One line on how it is used]", moment: "Daytime" },
-    { number: "03", name: "[Verified amenity 3]", use: "[One line on how it is used]", moment: "Evening" },
-    { number: "04", name: "[Verified amenity 4]", use: "[One line on how it is used]", moment: "Weekend" },
-    { number: "05", name: "[Verified amenity 5]", use: "[One line on how it is used]", moment: "Everyday" },
+    {
+      number: "01",
+      name: "[Verified amenity 1]",
+      use: "[One line on how it is used]",
+      moment: "Morning",
+      image: { src: `${IMG}/amenity-pool.jpg`, alt: "Resort-style swimming pool lit at dusk" },
+    },
+    {
+      number: "02",
+      name: "[Verified amenity 2]",
+      use: "[One line on how it is used]",
+      moment: "Daytime",
+      image: { src: `${IMG}/amenity-gym.jpg`, alt: "Fitness studio with weights and machines" },
+    },
+    {
+      number: "03",
+      name: "[Verified amenity 3]",
+      use: "[One line on how it is used]",
+      moment: "Evening",
+      image: { src: `${IMG}/amenity-pool.jpg`, alt: "Resort-style swimming pool lit at dusk" },
+    },
+    {
+      number: "04",
+      name: "[Verified amenity 4]",
+      use: "[One line on how it is used]",
+      moment: "Weekend",
+      image: { src: `${IMG}/amenity-gym.jpg`, alt: "Fitness studio with weights and machines" },
+    },
+    {
+      number: "05",
+      name: "[Verified amenity 5]",
+      use: "[One line on how it is used]",
+      moment: "Everyday",
+      image: { src: `${IMG}/amenity-pool.jpg`, alt: "Resort-style swimming pool lit at dusk" },
+    },
   ],
   /** Preview photos, cycled through as amenities are hovered. */
   images: [

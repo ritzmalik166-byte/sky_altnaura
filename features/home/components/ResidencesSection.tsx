@@ -42,9 +42,9 @@ export function ResidencesSection() {
             aria-label="Configurations"
             data-anim="wipe"
             data-delay="0.3"
-            className="no-scrollbar -mx-5 flex shrink-0 overflow-x-auto px-5 sm:mx-0 sm:px-0"
+            className="no-scrollbar flex w-full shrink-0 sm:w-auto sm:overflow-x-auto"
           >
-            <div className="flex gap-1 rounded-[32px] bg-sand p-1">
+            <div className="grid w-full grid-flow-col auto-cols-fr gap-1 rounded-[32px] bg-sand p-1 sm:flex sm:w-auto">
               {RESIDENCES.configurations.map((item) => {
                 const selected = item.id === activeId;
                 return (
@@ -57,7 +57,7 @@ export function ResidencesSection() {
                     aria-controls="residence-panel"
                     onClick={() => setActiveId(item.id)}
                     className={cn(
-                      "relative h-12 shrink-0 rounded-3xl px-[22px] text-[13px] leading-none font-medium tracking-[0.08em] whitespace-nowrap transition-colors duration-500",
+                      "relative min-h-12 shrink-0 rounded-3xl px-2 py-2 text-[11px] leading-[1.2] font-medium tracking-[0.06em] transition-colors duration-500 sm:h-12 sm:px-[22px] sm:py-0 sm:text-[13px] sm:leading-none sm:tracking-[0.08em] sm:whitespace-nowrap",
                       selected ? "text-cream" : "text-body hover:text-heading",
                     )}
                   >

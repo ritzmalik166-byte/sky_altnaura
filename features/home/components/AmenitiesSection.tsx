@@ -178,6 +178,7 @@ function DetailCircle({ current, previous }: { current: number; previous: number
 /**
  * 07 Amenities · index with layered preview.
  * Hovering (or tapping) a name makes it active and swaps the preview.
+ * Below lg (tablets and phones) it is a plain grid of cards: photo + name.
  * Preview positions are percentages of the Figma 580 × 640 frame.
  */
 export function AmenitiesSection() {
@@ -216,8 +217,30 @@ export function AmenitiesSection() {
           </Button>
         </div>
 
-        {/* Body */}
-        <div className="flex flex-col gap-14 lg:flex-row lg:items-center lg:gap-20">
+        {/* Tablet / mobile: simple cards, photo + name */}
+        <ul data-anim="blinds" className="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-10 lg:hidden">
+          {items.map((item) => (
+            <li key={item.number} data-anim-item className="flex flex-col gap-4">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-[2px] bg-midnight">
+                <Image
+                  src={item.image.src}
+                  alt={item.image.alt}
+                  title={item.name}
+                  fill
+                  sizes="(min-width: 640px) 50vw, 100vw"
+                  className="object-cover"
+                />
+              </div>
+              <h3 className="flex items-baseline gap-3 font-serif text-[24px] leading-[1.15] font-medium text-cream sm:text-[26px]">
+                <span className="text-lg text-gold italic [font-variant-numeric:lining-nums]">{item.number}</span>
+                {item.name}
+              </h3>
+            </li>
+          ))}
+        </ul>
+
+        {/* Desktop: amenity index + layered preview */}
+        <div className="hidden lg:flex lg:flex-row lg:items-center lg:gap-20">
           {/* Amenity index */}
           <ul data-anim="louvres" className="flex flex-col border-t border-cream/14 lg:flex-1">
             {items.map((item, index) => {

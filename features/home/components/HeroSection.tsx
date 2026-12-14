@@ -77,13 +77,21 @@ export function HeroSection() {
         className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,23,38,0.7)_0%,rgba(14,23,38,0)_16%,rgba(14,23,38,0)_72%,rgba(14,23,38,0.9)_100%)]"
       />
 
-      {/* Inset champagne frame */}
+      {/*
+        Inset champagne frame, built from four edges so the intro can trace it
+        clockwise from the top-left corner: top → right → bottom → left.
+      */}
       <div
         aria-hidden
         data-hero-part="frame"
         data-hero-intro
-        className="pointer-events-none absolute inset-3 border border-gold/35 sm:inset-6"
-      />
+        className="pointer-events-none absolute inset-3 sm:inset-6"
+      >
+        <span data-frame-edge="top" className="absolute inset-x-0 top-0 h-px origin-left bg-gold/35" />
+        <span data-frame-edge="right" className="absolute inset-y-0 right-0 w-px origin-top bg-gold/35" />
+        <span data-frame-edge="bottom" className="absolute inset-x-0 bottom-0 h-px origin-right bg-gold/35" />
+        <span data-frame-edge="left" className="absolute inset-y-0 left-0 w-px origin-bottom bg-gold/35" />
+      </div>
 
       <div
         data-hero-part="copy"

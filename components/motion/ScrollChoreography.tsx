@@ -25,6 +25,7 @@ import { gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
  * - depth      parallax layer, scrubbed (data-speed = -20…20, % of own height)
  * - louvres    children [data-anim-item] swing open like louvre blades, staggered
  * - blinds     children [data-anim-item] roll up one after another
+ * - ledger     children [data-anim-item] are drafted as a top hairline, then drop open like drawers ([data-ledger-num] rises)
  * - letterbox  cinema reveal: a thin slit opens to the full frame while scrolling (scrubbed)
  * - giant      footer wordmark: letters rise out of a gold baseline like a skyline (scrubbed)
  * - unfold     a two-panel card opens like a folded drawing sheet; children [data-unfold="start|end"] (scrubbed)
@@ -278,6 +279,31 @@ export function ScrollChoreography() {
           });
         });
 
+        // Ledger: each entry is drafted as a hairline along its top edge, then drops
+        // open from it like a drawer; its numeral rises in as the drawer lands.
+        all('[data-anim~="ledger"]').forEach((group) => {
+          const items = gsap.utils.toArray<HTMLElement>(group.querySelectorAll("[data-anim-item]"));
+          if (!items.length) return;
+          const line = (el: HTMLElement, open: boolean) => {
+            const below = Math.max(el.offsetHeight - 1, 0);
+            return `inset(0px ${open ? 0 : el.offsetWidth}px ${below}px 0px)`;
+          };
+          const tl = gsap.timeline({ scrollTrigger: once(group, "top 85%") });
+          items.forEach((item, i) => {
+            const at = i * 0.12;
+            const num = item.querySelector("[data-ledger-num]");
+            tl.fromTo(
+              item,
+              { clipPath: () => line(item, false) },
+              { clipPath: () => line(item, true), duration: 0.7, ease: "power3.inOut" },
+              at,
+            )
+              .to(item, { clipPath: "inset(0px 0px 0px 0px)", duration: 1, ease: "expo.inOut", clearProps: "clipPath" }, at + 0.55)
+              .fromTo(item.querySelector("h3") ?? item, { y: 18 }, { y: 0, duration: 1.2, ease: "expo.out", clearProps: "transform" }, at + 0.7);
+            if (num) tl.from(num, { yPercent: 110, duration: 0.9, ease: "expo.out" }, at + 0.95);
+          });
+        });
+
         all('[data-anim~="blinds"]').forEach((group) => {
           gsap.fromTo(
             group.querySelectorAll("[data-anim-item]"),
@@ -435,11 +461,45 @@ function hero(): (() => void) | undefined {
     );
   }
   if (frame) {
-    intro.fromTo(
-      frame,
-      { clipPath: "inset(50% 50% 50% 50%)" },
-      { clipPath: "inset(0% 0% 0% 0%)", duration: 1.6, ease: "expo.inOut" },
-      1.5,
+    // Trace the frame clockwise from the top-left corner: along the top to the right,
+    // down the right side, back along the bottom, up the left side to close.
+    // One eased progress runs over the whole perimeter (each edge gets a share equal
+    // to its length), so the line keeps a steady pace through every corner on any
+    // screen shape: wide desktop or tall phone.
+    const edge = (side: string) => frame.querySelector<HTMLElement>(`[data-frame-edge="${side}"]`);
+    const sides = [
+      { el: edge("top"), prop: "scaleX" as const },
+      { el: edge("right"), prop: "scaleY" as const },
+      { el: edge("bottom"), prop: "scaleX" as const },
+      { el: edge("left"), prop: "scaleY" as const },
+    ].filter((side): side is { el: HTMLElement; prop: "scaleX" | "scaleY" } => side.el !== null);
+    gsap.set(sides.map((side) => side.el), { scaleX: (i: number) => (i % 2 ? 1 : 0), scaleY: (i: number) => (i % 2 ? 0 : 1) });
+
+    const trace = { progress: 0 };
+    let shares: number[] = [];
+    intro.to(
+      trace,
+      {
+        progress: 1,
+        duration: 2.8,
+        ease: "power2.inOut",
+        onStart: () => {
+          const { width, height } = frame.getBoundingClientRect();
+          const lengths = [width, height, width, height];
+          const perimeter = lengths.reduce((sum, length) => sum + length, 0) || 1;
+          shares = lengths.map((length) => length / perimeter);
+        },
+        onUpdate: () => {
+          let from = 0;
+          sides.forEach((side, i) => {
+            const share = shares[i] ?? 0.25;
+            const local = share ? gsap.utils.clamp(0, 1, (trace.progress - from) / share) : 1;
+            gsap.set(side.el, { [side.prop]: local });
+            from += share;
+          });
+        },
+      },
+      1.2,
     );
   }
   if (eyebrow) {

@@ -82,11 +82,11 @@ export function DayAtAlturaSection() {
                   )}
                 />
 
-                {/* Number: top-left when closed, top-right when open */}
+                {/* Number: top-left when closed, top-right when open. Tablets show it on the open panel only. */}
                 <span
                   className={cn(
-                    "absolute top-7 font-serif text-[26px] leading-[1.2] font-medium text-champagne italic transition-[left] duration-700",
-                    isOpen ? "left-[calc(100%-64px)]" : "left-6",
+                    "absolute top-7 font-serif text-[26px] leading-[1.2] font-medium text-champagne italic transition-[left,opacity] duration-700",
+                    isOpen ? "left-[calc(100%-64px)]" : "left-6 md:max-lg:opacity-0",
                   )}
                 >
                   {moment.number}

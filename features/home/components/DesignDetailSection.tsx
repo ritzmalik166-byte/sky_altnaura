@@ -12,13 +12,13 @@ import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { DESIGN_THINKING } from "../data/home-content";
 
 /**
- * Desktop positions inside the 1280 × 720 "Loupe layout" frame, as percentages.
+ * Tablet + desktop (md and up) positions inside the 1280 × 720 "Loupe layout" frame, as percentages.
  * `ring` is how far the loupe artwork (with its baked-in gold ring) bleeds past the circle.
  */
 const DESKTOP_POSITIONS = [
-  { loupe: "lg:top-[3.472%]", text: "lg:top-[7.361%]", ring: "-inset-[1.67%]", trim: "circle(48.3%)", anchorY: 115 },
-  { loupe: "lg:top-[37.5%]", text: "lg:top-[38.958%]", ring: "-inset-[0.56%]", trim: "circle(49.4%)", anchorY: 360 },
-  { loupe: "lg:top-[71.528%]", text: "lg:top-[72.986%]", ring: "-inset-[0.56%]", trim: "circle(49.4%)", anchorY: 605 },
+  { loupe: "md:top-[3.472%]", text: "md:top-[7.361%]", ring: "-inset-[1.67%]", trim: "circle(48.3%)", anchorY: 115 },
+  { loupe: "md:top-[37.5%]", text: "md:top-[38.958%]", ring: "-inset-[0.56%]", trim: "circle(49.4%)", anchorY: 360 },
+  { loupe: "md:top-[71.528%]", text: "md:top-[72.986%]", ring: "-inset-[0.56%]", trim: "circle(49.4%)", anchorY: 605 },
 ];
 
 /** Leader-line geometry on the 1280 x 720 layout: photo frame size and the loupes' left edge. */
@@ -40,17 +40,20 @@ const SPRING = { stiffness: 42, damping: 19, mass: 1.1 };
 const TRAVEL_ZOOM = 1.55;
 const TRAVEL_MS = 420;
 
+/** Breakpoint (Tailwind md) from which the pinned, zooming layout is used. */
+const WIDE_QUERY = "(min-width: 768px)";
+
 /** Share of the pinned scroll that shows the full photo before detail 01 activates. */
 const LEAD_IN = 0.16;
 
 /**
  * 04 Design thinking · detail loupes.
- * Scroll: on desktop the layout stays stuck in view; the full photo shows first, then each
- * further stretch of scrolling activates detail 01, 02 and 03 and the photo zooms
- * into it. On smaller screens the photo sticks to the top while the loupes scroll
- * past, and the loupe crossing the middle of the screen is the active one.
- * Manual: hovering (or tapping / focusing) a loupe takes over and glides the photo
- * into that detail with spring physics; moving the pointer inside it pans the view.
+ * Tablet + desktop (md and up): the layout stays stuck in view; the full photo shows
+ * first, then each further stretch of scrolling activates detail 01, 02 and 03 and the
+ * photo zooms into it. Hovering (or tapping / focusing) a loupe takes over and glides
+ * the photo into that detail with spring physics; the pointer inside it pans the view.
+ * Phones: kept simple: a still photo with its numbered markers, then the loupes and
+ * captions in a list. No pinning and no zoom; tapping a loupe highlights its marker.
  */
 export function DesignDetailSection() {
   const { details } = DESIGN_THINKING;
@@ -58,7 +61,15 @@ export function DesignDetailSection() {
   const [manual, setManual] = useState<number | null>(null);
   const active = manual ?? scrollStep;
   const layoutRef = useRef<HTMLDivElement>(null);
-  const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
+  /** md and up: pinned layout with zoom. Below md the photo never zooms. */
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(WIDE_QUERY);
+    const sync = () => setWide(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
 
   // Target hotspot (in % of the photo) and zoom level, all eased with springs.
   const focusX = useMotionValue(50);
@@ -85,7 +96,7 @@ export function DesignDetailSection() {
   useEffect(() => {
     const from = previousActive.current;
     previousActive.current = active;
-    if (active === null) {
+    if (active === null || !wide) {
       zoomTarget.set(1);
       focusX.set(50);
       focusY.set(50);
@@ -101,7 +112,7 @@ export function DesignDetailSection() {
     zoomTarget.set(TRAVEL_ZOOM);
     const timer = window.setTimeout(() => zoomTarget.set(ZOOM), TRAVEL_MS);
     return () => window.clearTimeout(timer);
-  }, [active, details, focusX, focusY, zoomTarget]);
+  }, [active, wide, details, focusX, focusY, zoomTarget]);
 
   // Scroll-driven steps.
   useEffect(() => {
@@ -116,7 +127,7 @@ export function DesignDetailSection() {
     };
 
     const mm = gsap.matchMedia();
-    mm.add("(min-width: 1024px)", () => {
+    mm.add(WIDE_QUERY, () => {
       // The layout is CSS-sticky inside a tall track; this only measures how far through it the reader is.
       const stuckAt = () => parseFloat(getComputedStyle(layout).top) || 0;
       ScrollTrigger.create({
@@ -134,19 +145,8 @@ export function DesignDetailSection() {
         },
         onLeaveBack: () => update(null),
       });
-    });
-    mm.add("(max-width: 1023px)", () => {
-      itemRefs.current.forEach((item, index) => {
-        if (!item) return;
-        ScrollTrigger.create({
-          trigger: item,
-          start: "top 62%",
-          end: "bottom 62%",
-          onEnter: () => update(index),
-          onEnterBack: () => update(index),
-          onLeaveBack: () => index === 0 && update(null),
-        });
-      });
+      // Leaving the wide layout (e.g. a tablet rotated to portrait): back to the full photo.
+      return () => update(null);
     });
     return () => mm.revert();
   }, [details.length]);
@@ -156,7 +156,7 @@ export function DesignDetailSection() {
 
   /** Real-time pan: the pointer's position inside the loupe nudges the focus point. */
   const pan = (index: number, event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType !== "mouse") return;
+    if (event.pointerType !== "mouse" || !wide) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const dx = (event.clientX - rect.left) / rect.width - 0.5;
     const dy = (event.clientY - rect.top) / rect.height - 0.5;
@@ -167,9 +167,9 @@ export function DesignDetailSection() {
 
   return (
     <section id="design-thinking" className="bg-navy py-20 md:py-28 lg:py-[150px]">
-      <Container className="flex flex-col gap-12 lg:gap-[72px]">
+      <Container className="flex flex-col gap-12 md:gap-14 lg:gap-[72px]">
         {/* Header */}
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between md:gap-8 lg:gap-10">
           <div className="flex flex-col items-start gap-6">
             <SectionLabel tone="dark">{DESIGN_THINKING.label}</SectionLabel>
             <DisplayHeading
@@ -181,7 +181,7 @@ export function DesignDetailSection() {
           </div>
           <p
             data-anim="lines"
-            className="max-w-[400px] text-base leading-[1.65] text-cream/75 sm:text-[17px] lg:w-[31.25%] lg:shrink-0"
+            className="max-w-[400px] text-base leading-[1.65] text-cream/75 sm:text-[17px] md:w-[31.25%] md:shrink-0"
           >
             {DESIGN_THINKING.intro}
           </p>
@@ -192,14 +192,14 @@ export function DesignDetailSection() {
           Scroll track (desktop): as tall as the layout plus the stepped scroll, so the
           layout stays stuck, centred in the viewport, while details 01-03 play.
         */}
-        <div className="lg:h-[calc(min(720px,56.25vw-90px)+240svh)]">
+        <div className="md:h-[calc(56.25vw-45px+240svh)] lg:h-[calc(min(720px,56.25vw-90px)+240svh)]">
           <div
             ref={layoutRef}
-            className="relative lg:sticky lg:top-[max(88px,calc(50svh-min(360px,28.125vw-45px)))] lg:aspect-[1280/720]"
+            className="relative md:sticky md:top-[max(80px,calc(50svh-28.125vw+22.5px))] md:aspect-[1280/720] lg:top-[max(88px,calc(50svh-min(360px,28.125vw-45px)))]"
           >
             <div
               data-anim="doors"
-              className="relative z-10 aspect-[700/720] w-full overflow-hidden max-lg:sticky max-lg:top-[84px] max-lg:mx-auto max-lg:w-[min(100%,calc(52svh*0.9722))] lg:absolute lg:inset-y-0 lg:left-0 lg:aspect-auto lg:w-[54.6875%]"
+              className="relative z-10 aspect-[700/720] w-full overflow-hidden md:absolute md:inset-y-0 md:left-0 md:aspect-auto md:w-[54.6875%]"
             >
               {/* Zoom layer: photo and hotspots magnify together */}
               <motion.div
@@ -211,7 +211,7 @@ export function DesignDetailSection() {
                   alt={DESIGN_THINKING.image.alt}
                   title={DESIGN_THINKING.image.title}
                   fill
-                  sizes="(min-width: 1440px) 1400px, (min-width: 1024px) 100vw, 200vw"
+                  sizes="(min-width: 1440px) 1400px, (min-width: 768px) 100vw, 100vw"
                   className="object-cover"
                 />
                 <div aria-hidden className="pointer-events-none absolute inset-0">
@@ -221,7 +221,7 @@ export function DesignDetailSection() {
                       style={{ left: `${detail.hotspot.x}%`, top: `${detail.hotspot.y}%`, scale: counterScale }}
                       className={cn(
                         "absolute flex size-8 items-center justify-center rounded-full bg-gold text-sm leading-none font-medium text-navy transition-[opacity,box-shadow] duration-500 sm:size-9",
-                        active === null || active === index ? "opacity-100" : "opacity-0",
+                        active === null || active === index || !wide ? "opacity-100" : "opacity-0",
                         active === index
                           ? "shadow-[0_0_0_10px_rgba(199,163,107,0.35),0_0_0_22px_rgba(199,163,107,0.15)]"
                           : "animate-hotspot shadow-[0_0_0_8px_rgba(199,163,107,0.45)]",
@@ -238,7 +238,7 @@ export function DesignDetailSection() {
                 aria-hidden
                 className={cn(
                   "pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(14,23,38,0)_45%,rgba(14,23,38,0.55)_100%)] transition-opacity duration-700",
-                  active === null ? "opacity-0" : "opacity-100",
+                  active === null || !wide ? "opacity-0" : "opacity-100",
                 )}
               />
               <ImageTag className="absolute top-5 left-5">Conceptual</ImageTag>
@@ -255,7 +255,7 @@ export function DesignDetailSection() {
               data-anim="wipe"
               data-duration="2"
               data-delay="0.6"
-              className="pointer-events-none absolute inset-0 z-20 hidden lg:block"
+              className="pointer-events-none absolute inset-0 z-20 hidden md:block"
             >
               <svg viewBox="0 0 1280 720" preserveAspectRatio="none" className="size-full overflow-visible">
                 {details.map((detail, index) => (
@@ -274,17 +274,14 @@ export function DesignDetailSection() {
             </div>
 
             {/* Loupes + captions */}
-            <ol className="mt-12 flex flex-col gap-10 lg:mt-0 lg:contents">
+            <ol className="mt-10 flex flex-col gap-8 sm:mt-12 sm:gap-10 md:mt-0 md:contents">
               {details.map((detail, index) => {
                 const position = DESKTOP_POSITIONS[index];
                 const isActive = active === index;
                 return (
                   <li
                     key={detail.number}
-                    ref={(node) => {
-                      itemRefs.current[index] = node;
-                    }}
-                    className="flex items-center gap-6 sm:gap-8 lg:contents"
+                    className="flex items-center gap-5 sm:gap-8 md:contents"
                   >
                     <button
                       type="button"
@@ -299,7 +296,7 @@ export function DesignDetailSection() {
                       data-anim="iris"
                       data-delay={0.25 + index * 0.18}
                       className={cn(
-                        "relative aspect-square w-28 shrink-0 cursor-zoom-in rounded-full transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold sm:w-36 lg:absolute lg:left-[60.547%] lg:w-[14.0625%]",
+                        "relative aspect-square w-28 shrink-0 cursor-zoom-in rounded-full transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold sm:w-36 md:absolute md:left-[60.547%] md:w-[14.0625%]",
                         isActive && "scale-[1.06]",
                         position.loupe,
                       )}
@@ -343,7 +340,7 @@ export function DesignDetailSection() {
                           src={detail.loupe}
                           alt={detail.loupeAlt}
                           fill
-                          sizes="(min-width: 1024px) 14vw, 144px"
+                          sizes="(min-width: 768px) 14vw, 144px"
                           className="object-contain"
                         />
                       </span>
@@ -351,24 +348,24 @@ export function DesignDetailSection() {
 
                     <div
                       className={cn(
-                        "flex flex-col items-start gap-2.5 transition-opacity duration-700 ease-out lg:absolute lg:left-[76.953%] lg:w-[25.781%]",
+                        "flex flex-col items-start gap-2.5 transition-opacity duration-700 ease-out md:absolute md:left-[76.953%] md:w-[25.781%] md:gap-1.5 lg:gap-2.5",
                         active !== null && !isActive && "opacity-45",
                         position.text,
                       )}
                     >
-                      <p className="font-serif text-[22px] leading-none font-medium text-gold italic">
+                      <p className="font-serif text-[22px] leading-none font-medium text-gold italic md:text-lg lg:text-[22px]">
                         {detail.number}
                       </p>
                       <h3
                         data-anim="lines"
                         className={cn(
-                          "font-serif text-[clamp(24px,2.2222vw,32px)] leading-[1.1] font-medium",
+                          "font-serif text-[24px] leading-[1.1] font-medium md:text-[clamp(17px,2.2222vw,32px)]",
                           index === 0 || isActive ? "text-cream" : "text-cream/85",
                         )}
                       >
                         {detail.question}
                       </h3>
-                      <dl className="flex flex-col gap-1 text-[13px] leading-[1.35] text-cream/70 sm:text-sm">
+                      <dl className="flex flex-col gap-1 text-[13px] leading-[1.35] text-cream/70 sm:text-sm md:gap-0.5 md:text-[11px] lg:gap-1 lg:text-sm">
                         <div className="flex gap-2">
                           <dt>Decision</dt>
                           <dd>{detail.decision}</dd>
